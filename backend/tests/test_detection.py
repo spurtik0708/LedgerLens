@@ -34,3 +34,12 @@ def test_split_not_counted_as_error():
     flags=rule_flags(trades,entries,recon)
     ev=evaluate(flags,errors)
     assert "split_entry" not in ev["by_error_type"]
+
+def test_grouped_one_exception_per_trade():
+    from app.detection import group_flags
+    trades,entries,errors,recon=run()
+    flags=rule_flags(trades,entries,recon)+ml_flags(trades,entries)
+    grouped=group_flags(flags)
+    assert len({g["trade_id"] for g in grouped})==len(grouped)
+    assert all(g["reasons"] for g in grouped)
+    assert sum(len(g["reasons"]) for g in grouped)==len(flags)
