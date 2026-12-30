@@ -10,14 +10,24 @@ REST = "https://api.exchange.coinbase.com"
 PRODUCTS = ["BTC-USD", "ETH-USD"]
 
 class GapTracker:
-    def __init__(self): self.last = {}; self.gaps = 0
+    def __init__(self): self.last = {}; self.gaps = 0; self.seen=set()
     def observe(self, product, trade_id):
         prev = self.last.get(product)
         missing = []
         if prev is not None and trade_id > prev + 1:
             missing = list(range(prev + 1, trade_id)); self.gaps += 1
         if prev is None or trade_id > prev: self.last[product] = trade_id
-        return missing  # trade_ids to backfill via REST
+        self.seen.add((product,trade_id))
+        return missing
+
+    def observe_heartbeat(self, product, last_trade_id):
+        prev = self.last.get(product)
+        if prev is None:
+            self.last[product]=last_trade_id; return []
+        missing=[i for i in range(prev+1,last_trade_id+1) if (product,i) not in self.seen]
+        if missing: self.gaps+=1
+        self.last[product]=max(prev,last_trade_id)
+        return missing
 
 def parse_match(msg):
     if msg.get("type") not in ("match", "last_match"): return None
@@ -53,8 +63,7 @@ async def run(on_trade, reconnect_delay=1):
                     async for raw in ws:
                         msg = json.loads(raw)
                         if msg.get("type") == "heartbeat":
-                            missing = tracker.observe(msg["product_id"],
-                                                      int(msg["last_trade_id"]))
+                            missing = tracker.observe_heartbeat(msg["product_id"], int(msg["last_trade_id"]))
                             if missing:
                                 log.warning("gap %s %s", msg["product_id"], missing[:5])
                                 for t in await backfill(msg["product_id"], missing, client):

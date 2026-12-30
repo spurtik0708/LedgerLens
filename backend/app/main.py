@@ -59,7 +59,7 @@ def overview():
     return {"ledger": "SIMULATED", "trades": len(s["trades"]),
             "entries": len(s["entries"]), "matched": len(r.matches),
             "match_rate": round(len(r.matches)/len(s["trades"]), 4),
-            "open_exceptions": sum(1 for e in s["exceptions"] if e["status"]=="open"),
+            "open_exceptions": db.count_open(),
             "stages": Counter(m.stage for m in r.matches),
             "feed_health": {"source": "replay", "status": "healthy"}}
 
