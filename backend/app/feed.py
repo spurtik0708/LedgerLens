@@ -26,12 +26,18 @@ def parse_match(msg):
         price=Decimal(msg["price"]), size=Decimal(msg["size"]),
         trade_time=datetime.fromisoformat(msg["time"].replace("Z", "+00:00")))
 
+def parse_rest_trade(t, product):
+    return dict(source="coinbase", product_id=product,
+        trade_id=int(t["trade_id"]), side=t["side"],
+        price=Decimal(str(t["price"])), size=Decimal(str(t["size"])),
+        trade_time=datetime.fromisoformat(str(t["time"]).replace("Z","+00:00")))
+
 async def backfill(product, missing_ids, client):
     """Fetch recent trades via REST, return those in missing_ids."""
     r = await client.get(f"{REST}/products/{product}/trades", timeout=10)
     r.raise_for_status()
     want = set(missing_ids)
-    return [t for t in r.json() if t.get("trade_id") in want]
+    return [parse_rest_trade(t, product) for t in r.json() if t.get("trade_id") in want]
 
 async def run(on_trade, reconnect_delay=1):
     import websockets, httpx
