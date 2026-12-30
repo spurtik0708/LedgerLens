@@ -32,7 +32,7 @@ export default function App() {
         <div>Match rate<b>{(ov.match_rate*100).toFixed(1)}%</b></div>
         <div>Open exceptions<b>{ov.open_exceptions}</b></div></div>
       <p>Stages: {Object.entries(ov.stages).map(([k,v])=>`${k} ${v}`).join(" · ")}</p></section>}
-    {tab==="queue" && <section>
+    {tab==="queue" && <section><p>Demo mode: approve/reject works in browser only, resets on refresh.</p>
       <select value={filter} onChange={e=>{setFilter(e.target.value);
         getExceptions(e.target.value).then(r=>setItems(r.items))}}>
         <option value="">All types</option>
@@ -41,8 +41,8 @@ export default function App() {
       {items.length===0 ? <p>No exceptions — clean run 🎉</p> : items.map(e =>
         <article key={e.id}><b>{e.type}</b> · {e.severity} · trade {e.trade_id} · {e.status}
           <p>{e.reason}</p>
-          <button onClick={()=>act(e.id,"approve").then(()=>getExceptions(filter).then(r=>setItems(r.items)))}>Approve</button>
-          <button onClick={()=>act(e.id,"reject").then(()=>getExceptions(filter).then(r=>setItems(r.items)))}>Reject</button>
+          <button onClick={()=>act(e.id,"approve").then(()=>getExceptions(filter).then(r=>setItems(r.items))).catch(()=>setItems(items.map(x=>x.id===e.id?{...x,status:"approved (demo, resets on refresh)"}:x)))}>Approve</button>
+          <button onClick={()=>act(e.id,"reject").then(()=>getExceptions(filter).then(r=>setItems(r.items))).catch(()=>setItems(items.map(x=>x.id===e.id?{...x,status:"rejected (demo, resets on refresh)"}:x)))}>Reject</button>
         </article>)}</section>}
     {tab==="eval" && ev && <section>
       <table><thead><tr><th>Mode</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead>
