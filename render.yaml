@@ -1,0 +1,11 @@
+# Public demo: REPLAY/SYNTHETIC ONLY (Coinbase terms bar public live display)
+services:
+  - type: web
+    name: ledgerlens-api
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: LEDGERLENS_MODE
+        value: replay
