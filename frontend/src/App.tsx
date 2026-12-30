@@ -10,9 +10,9 @@ export default function App() {
   const [audit, setAudit] = useState<any[]>([]);
   const [err, setErr] = useState(""); const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState(""); const [demo, setDemo] = useState(0);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(""); const [decisions,setDecisions]=useState<Record<number,string>>({}); const [shownCount,setShownCount]=useState(50); const [allTypes,setAllTypes]=useState<string[]>([]);
   useEffect(() => { Promise.all([getOverview(), getExceptions(), getEvaluation(), getAudit()])
-    .then(([o,e,v,a]) => { setOv(o); setItems(e.items); setEv(v); setAudit(a.items||[]); })
+    .then(([o,e,v,a]) => { setOv(o); setItems(e.items); setEv(v); setAudit(a.items||[]); setAllTypes([...new Set(e.items.flatMap((i:any)=>i.types||[i.type]))] as string[]); })
     .catch(() => setErr("Could not load demo data."))
     .finally(() => setLoading(false)); }, []);
   const shown = useMemo(()=>items.filter(i=>!search || String(i.trade_id).includes(search) || i.type.includes(search)),[items,search]);
@@ -21,7 +21,10 @@ export default function App() {
     "Queue: filter, read plain-English reason, approve/reject (demo, resets on refresh)",
     "Evaluation: precision/recall/F1 rules vs rules+ML vs injected labels"];
   const doAct=(e:Exc,a:string)=>act(e.id,a).then(()=>getExceptions(filter).then(r=>setItems(r.items)))
-    .catch(()=>setItems(items.map(x=>x.id===e.id?{...x,status:`${a==="approve"?"approved":"rejected"} (demo, resets on refresh)`}:x)));
+    .catch(()=>{ const st=`${a==="approve"?"approved":"rejected"} (demo, resets on refresh)`;
+      setDecisions(d=>({...d,[e.id]:st}));
+      setOv(o=>o?{...o,open_exceptions:o.open_exceptions-1}:o);
+      setAudit(x=>[{id:Date.now(),exception_id:e.id,action:a,actor:"demo visitor",created_at:new Date().toLocaleString()},...x]); });
   return <div className={dark?"app dark":"app light"}>
     <aside>
       <div className="logo">◉ LedgerLens</div>
@@ -68,21 +71,21 @@ export default function App() {
           <select value={filter} onChange={e=>{setFilter(e.target.value);
             getExceptions(e.target.value).then(r=>setItems(r.items))}}>
             <option value="">All types</option>
-            {["missing","duplicate","amount_mismatch","quantity_mismatch","late_posting","unusual_activity"].map(t=><option key={t}>{t}</option>)}
+            {allTypes.map(t=><option key={t}>{t}</option>)}
           </select>
           <input placeholder="Search trade / type…" value={search} onChange={e=>setSearch(e.target.value)}/>
-          <span>{shown.length} shown</span>
+          <span>{Math.min(shownCount,shown.length)} of {shown.length}</span>
         </div>
-        {shown.length===0 ? <p>No exceptions — clean run 🎉</p> : shown.slice(0,50).map(e =>
+        {shown.length===0 ? <p>No exceptions — clean run 🎉</p> : shown.slice(0,shownCount).map(e =>
           <article key={e.id} className={`exc sev-${e.severity}`}>
             <div><b>{e.type}</b> <span className="pill">{e.severity}</span> <span className="pill">{e.source}</span>
-            <span> trade {e.trade_id} · {e.status}</span><p>{e.reason}</p></div>
+            <span> trade {e.trade_id} · {decisions[e.id]||e.status}</span><p>{e.reason}</p></div>
             <div className="actions">
-              <button className="ok" onClick={()=>doAct(e,"approve")}>Approve</button>
-              <button className="no" onClick={()=>doAct(e,"reject")}>Reject</button>
+              <button className="ok" disabled={!!decisions[e.id]} onClick={()=>doAct(e,"approve")}>Approve</button>
+              <button className="no" disabled={!!decisions[e.id]} onClick={()=>doAct(e,"reject")}>Reject</button>
             </div>
           </article>)}
-      </section>}
+      {shownCount<shown.length && <button onClick={()=>setShownCount(shownCount+50)}>Load more</button>}</section>}
       {tab==="eval" && ev && <section>
         <div className="panel"><h3>Overall</h3>
         <table><thead><tr><th>Mode</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead>
