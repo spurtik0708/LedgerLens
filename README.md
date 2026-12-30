@@ -63,3 +63,12 @@ read-only replay; throughput ceiling unmeasured.
 ## Stack
 Python · FastAPI · PostgreSQL · SQLAlchemy · pandas · scikit-learn ·
 React+TypeScript · Docker Compose · pytest · GitHub Actions
+
+## Investigation agent (free, no paid model)
+Plain Python deterministic agent, read-only tools, policy doc, trace logging,
+human approval only. Saved runs in demo. Generated evaluation
+(`python -m app.agent_eval`): 100 cases, agent accuracy 1.0, rules baseline
+1.0, unsupported evidence 0, 5 steps, ~0.5ms, $0/case. Unseen wrong-side
+cases mostly "cannot determine" — honest limitation, agent adds explanation
+and trace, not better detection than rules on known errors.
+Design: docs/AGENT_DESIGN.md · Policy: docs/POLICY.md
