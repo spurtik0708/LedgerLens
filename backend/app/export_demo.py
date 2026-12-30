@@ -5,8 +5,8 @@ from collections import Counter
 from app.replay import synthetic_trades, build_ledger
 from app.matching import reconcile
 from app.detection import rule_flags, ml_flags, evaluate, group_flags
-from app.agent import Tools, investigate
-from app.agent_eval import run_eval
+from app.investigator import Tools, investigate
+from app.investigator_eval import run_eval
 
 def build():
     trades = synthetic_trades(2000, seed=42)
@@ -30,7 +30,7 @@ def build():
             "rules_only": evaluate(flags, errors),
             "rules_ml": evaluate(all_flags, errors)},
         "audit": {"items": []},
-        "agent": {"label": "Saved real runs, free deterministic agent, $0, synthetic data",
+        "investigator": {"label": "Saved real runs, free deterministic rule-based investigator, $0, synthetic data",
             "eval": run_eval(),
             "runs": [investigate(g["trade_id"], Tools(trades, entries, group_flags(all_flags)))
                      for g in group_flags(all_flags)[:5]]}}
