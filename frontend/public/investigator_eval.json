@@ -1,0 +1,41 @@
+{
+ "cases": 100,
+ "investigator_correct_cause": 100,
+ "baseline_correct_label": 100,
+ "investigator_accuracy": 1.0,
+ "baseline_accuracy": 1.0,
+ "known_types": {
+  "cases": 100,
+  "correct_cause": 100,
+  "correct_action": 100,
+  "baseline_correct_label": 100,
+  "cause_rate": 1.0,
+  "action_rate": 1.0,
+  "baseline_rate": 1.0
+ },
+ "new_error_types": {
+  "cases": 80,
+  "correct_cause": 78,
+  "correct_action": 78,
+  "baseline_correct_label": 0,
+  "cause_rate": 0.975,
+  "action_rate": 0.975,
+  "baseline_rate": 0.0
+ },
+ "unsolvable": {
+  "cases": 20,
+  "correct_cause": 20,
+  "correct_action": 20,
+  "baseline_correct_label": 0
+ },
+ "unflagged_clean": {
+  "cases": 20,
+  "correct_cause": 20,
+  "correct_action": 20,
+  "baseline_correct_label": 0
+ },
+ "unsupported_evidence": 0,
+ "avg_steps": 5.0,
+ "avg_latency_ms": 1.11,
+ "cost_per_case_usd": 0.0
+}
