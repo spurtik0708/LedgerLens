@@ -1,8 +1,9 @@
 """LedgerLens API. SIMULATED ledger; public demo = replay/synthetic only."""
-import time
+import os, time
 from collections import Counter, defaultdict, deque
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from app.replay import synthetic_trades, build_ledger
 from app.matching import reconcile
@@ -13,6 +14,12 @@ app = FastAPI(title="LedgerLens", description="SIMULATED ledger reconciliation")
 
 # simple in-memory rate limit: 120 req/min/IP (public demo protection)
 _hits = defaultdict(deque)
+@app.middleware("http")
+async def readonly(request: Request, call_next):
+    if os.getenv("LEDGERLENS_READONLY") == "1" and request.method not in ("GET", "HEAD"):
+        return JSONResponse({"detail": "public demo is read-only"}, status_code=403)
+    return await call_next(request)
+
 @app.middleware("http")
 async def rate_limit(request: Request, call_next):
     now = time.time(); q = _hits[request.client.host if request.client else "?"]
@@ -84,3 +91,8 @@ def evaluation():
 @app.get("/api/audit")
 def audit():
     state(); return {"ledger": "SIMULATED", "items": db.audit()}
+
+import pathlib
+_dist = pathlib.Path(__file__).resolve().parents[2] / "frontend" / "dist"
+if _dist.exists():
+    app.mount("/", StaticFiles(directory=str(_dist), html=True), name="ui")
