@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
-import { getOverview, getExceptions, getEvaluation, getAudit, getAgent, act, Overview, Exc } from "./api";
+import { getOverview, getExceptions, getEvaluation, getAudit, getInvestigator, act, Overview, Exc } from "./api";
 
 export default function App() {
   const [dark, setDark] = useState(true);
-  const [tab, setTab] = useState<"overview"|"queue"|"eval"|"audit"|"agent">("overview");
+  const [tab, setTab] = useState<"overview"|"queue"|"eval"|"audit"|"investigator">("overview");
   const [ov, setOv] = useState<Overview|null>(null);
   const [items, setItems] = useState<Exc[]>([]);
   const [ev, setEv] = useState<any>(null);
-  const [audit, setAudit] = useState<any[]>([]); const [agent,setAgent]=useState<any>(null);
+  const [audit, setAudit] = useState<any[]>([]); const [investigator,setInvestigator]=useState<any>(null);
   const [err, setErr] = useState(""); const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState(""); const [demo, setDemo] = useState(0);
   const [search, setSearch] = useState(""); const [chat,setChat]=useState<{q:string;a:string}[]>([]); const [chatQ,setChatQ]=useState(""); const [decisions,setDecisions]=useState<Record<number,string>>({}); const [shownCount,setShownCount]=useState(50); const [allTypes,setAllTypes]=useState<string[]>([]);
-  useEffect(() => { Promise.all([getOverview(), getExceptions(), getEvaluation(), getAudit(), getAgent()])
-    .then(([o,e,v,a,ag]) => { setAgent(ag); setOv(o); setItems(e.items); setEv(v); setAudit(a.items||[]); setAllTypes([...new Set(e.items.flatMap((i:any)=>i.types||[i.type]))] as string[]); })
+  useEffect(() => { Promise.all([getOverview(), getExceptions(), getEvaluation(), getAudit(), getInvestigator()])
+    .then(([o,e,v,a,inv]) => { setInvestigator(inv); setOv(o); setItems(e.items); setEv(v); setAudit(a.items||[]); setAllTypes([...new Set(e.items.flatMap((i:any)=>i.types||[i.type]))] as string[]); })
     .catch(() => setErr("Could not load demo data."))
     .finally(() => setLoading(false)); }, []);
   const shown = useMemo(()=>items.filter(i=>!search || String(i.trade_id).includes(search) || i.type.includes(search)),[items,search]);
@@ -25,12 +25,12 @@ export default function App() {
       setDecisions(d=>({...d,[e.id]:st}));
       setOv(o=>o?{...o,open_exceptions:o.open_exceptions-1}:o);
       setAudit(x=>[{id:Date.now(),exception_id:e.id,action:a,actor:"demo visitor",created_at:new Date().toLocaleString()},...x]); });
-  const ask=(q:string)=>{ const s=q.toLowerCase(); let a="I can answer about match rate, exceptions, evaluation, agent, or a trade ID. Try: 'why 275 exceptions?'";
+  const ask=(q:string)=>{ const s=q.toLowerCase(); let a="I can answer about match rate, exceptions, evaluation, rule-based investigator, or a trade ID. Try: 'why 275 exceptions?'";
     if(!ov||!ev) a="Data still loading.";
     else if(s.includes("match")) a=`${ov.matched} of ${ov.trades} trades matched (${(ov.match_rate*100).toFixed(1)}%). Stages: ${JSON.stringify(ov.stages)}`;
     else if(s.includes("exception")||s.includes("275")) a=`${ov.open_exceptions} grouped exceptions (one per trade). By type: ${byType.map(([k,v])=>k+" "+v).join(", ")}`;
     else if(s.includes("f1")||s.includes("accuracy")||s.includes("evaluation")) a=`Rules F1 ${ev.rules_only.overall.f1}, rules+ML F1 ${ev.rules_ml.overall.f1}, recall ${ev.rules_ml.overall.recall} (synthetic labelled data).`;
-    else if(s.includes("agent")) a=agent?`Free deterministic agent: accuracy ${agent.eval.agent_accuracy}, baseline ${agent.eval.baseline_accuracy}, $${agent.eval.cost_per_case_usd}/case, ${agent.eval.avg_steps} steps.`:"Agent data loading.";
+    else if(s.includes("investigator")) a=investigator?`Free deterministic rule-based investigator: accuracy ${investigator.eval.investigator_accuracy}, baseline ${investigator.eval.baseline_accuracy}, $${investigator.eval.cost_per_case_usd}/case, ${investigator.eval.avg_steps} steps.`:"Rule-based investigator data loading.";
     else if(s.includes("simulat")||s.includes("real")) a="All demo data is synthetic, ledger is SIMULATED. No employer/client data.";
     else { const m=s.match(/\d+/); if(m){ const e=items.find(i=>i.trade_id===Number(m[0])); a=e?`Trade ${e.trade_id}: ${e.type}. ${e.reason}`:`No exception found for trade ${m[0]} in loaded data.`; } }
     setChat(c=>[...c,{q,a}]); setChatQ(""); };
@@ -38,7 +38,7 @@ export default function App() {
     <aside>
       <div className="logo">◉ LedgerLens</div>
       <div className="badge">SIMULATED LEDGER</div>
-      <nav>{([["overview","▦ Overview"],["queue","⚠ Exceptions"],["eval","◎ Evaluation"],["audit","☰ Audit trail"],["agent","🤖 Agent"]] as const).map(([t,l]) =>
+      <nav>{([["overview","▦ Overview"],["queue","⚠ Exceptions"],["eval","◎ Evaluation"],["audit","☰ Audit trail"],["investigator","🤖 Rule-based investigator"]] as const).map(([t,l]) =>
         <button key={t} className={tab===t?"on":""} onClick={()=>setTab(t)}>{l}</button>)}</nav>
       <div className="sidefoot">
         <button onClick={()=>{setDemo(1);setTab("overview")}}>▶ Guided demo</button>
@@ -111,13 +111,13 @@ export default function App() {
         <table><thead><tr><th>Exception</th><th>Action</th><th>Actor</th><th>When</th></tr></thead>
         <tbody>{audit.map(a=><tr key={a.id}><td>{a.exception_id}</td><td>{a.action}</td>
           <td>{a.actor}</td><td>{a.created_at}</td></tr>)}</tbody></table>}</div></section>}
-      {tab==="agent" && agent && <section>
-        <p className="note">{agent.label}</p>
+      {tab==="investigator" && investigator && <section>
+        <p className="note">{investigator.label}</p>
         <div className="panel"><h3>Evaluation vs rules baseline</h3>
-        <p>Agent accuracy {agent.eval.agent_accuracy} · baseline {agent.eval.baseline_accuracy} ·
-        unsupported evidence {agent.eval.unsupported_evidence} · steps {agent.eval.avg_steps} ·
-        latency {agent.eval.avg_latency_ms}ms · cost ${agent.eval.cost_per_case_usd}/case</p></div>
-        {agent.runs.map((r:any)=><div className="panel" key={r.trade_id}>
+        <p>Rule-based investigator accuracy {investigator.eval.investigator_accuracy} · baseline {investigator.eval.baseline_accuracy} ·
+        unsupported evidence {investigator.eval.unsupported_evidence} · steps {investigator.eval.avg_steps} ·
+        latency {investigator.eval.avg_latency_ms}ms · cost ${investigator.eval.cost_per_case_usd}/case</p></div>
+        {investigator.runs.map((r:any)=><div className="panel" key={r.trade_id}>
           <b>Trade {r.trade_id}: {r.cause}</b> · confidence {r.confidence}
           <p>Evidence IDs: {r.evidence.join(", ")} · Proposed: {r.action}</p>
           <ol>{r.trace.map((t:any)=><li key={t.step}>{t.tool}({JSON.stringify(t.args)})</li>)}</ol>
@@ -128,7 +128,7 @@ export default function App() {
       </section>}
       <div className="panel"><h3>💬 Ask LedgerLens</h3>
         {chat.map((c,i)=><div key={i}><p><b>You:</b> {c.q}</p><p><b>LedgerLens:</b> {c.a}</p></div>)}
-        <div className="toolbar"><input placeholder="Ask about exceptions, F1, agent, trade 1085…" value={chatQ}
+        <div className="toolbar"><input placeholder="Ask about exceptions, F1, rule-based investigator, trade 1085…" value={chatQ}
           onChange={e=>setChatQ(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&chatQ)ask(chatQ)}}/>
         <button className="ok" onClick={()=>chatQ&&ask(chatQ)}>Ask</button></div>
         <p className="note">Free rule-based chatbot over real demo data. No API key, no paid model.</p></div>
