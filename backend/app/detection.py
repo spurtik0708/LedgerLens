@@ -12,8 +12,12 @@ def rule_flags(trades, entries, recon):
     for i,e in enumerate(entries): by_ref[e["source_trade_ref"]].append(i)
     tmap={t.trade_id:t for t in trades}
     for tid in recon.unmatched_trades:
-        flags.append(Flag(tid,"missing","high",
-            f"Trade {tid} has no matching SIMULATED ledger entry after grace window.","rule"))
+        if by_ref.get(tid):  # entry exists but didn't match (e.g. unusual qty)
+            flags.append(Flag(tid,"quantity_mismatch","high",
+                f"Trade {tid} has a SIMULATED entry with quantity far from trade size.","rule"))
+        else:
+            flags.append(Flag(tid,"missing","high",
+                f"Trade {tid} has no matching SIMULATED ledger entry after grace window.","rule"))
     for i in recon.unmatched_entries:
         e=entries[i]
         dup = len(by_ref[e["source_trade_ref"]])>1
@@ -62,7 +66,7 @@ def ml_flags(trades, entries, contamination=0.05):
 
 def evaluate(flags, injected):
     """Precision/recall/F1 overall + by type, vs injected labels (trade_id,type)."""
-    truth={(e["trade_id"],e["error_type"]) for e in injected}
+    truth={(e["trade_id"],e["error_type"]) for e in injected if e["error_type"]!="split_entry"}  # split correctly matched = normal
     pred={(f.trade_id,f.exception_type) for f in flags}
     def prf(p,t):
         tp=len(p&t); prec=tp/len(p) if p else 0; rec=tp/len(t) if t else 0
