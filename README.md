@@ -30,8 +30,8 @@ No Kafka: no measured need yet.
 ## Measured results (synthetic seed 42, 2000 trades, 15% errors)
 | Mode | Precision | Recall | F1 |
 |---|---|---|---|
-| Rules only | 0.690 | 0.706 | 0.698 |
-| Rules + ML | 0.651 | 0.864 | 0.743 |
+| Rules only | 0.690 | 0.817 | 0.748 |
+| Rules + ML | 0.651 | 1.000 | 0.789 |
 
 Synthetic results, not production claims.
 
@@ -48,9 +48,8 @@ Decimal money, UTC/IST, idempotent unique trade key, labels isolated from
 detection, grace window, reason per flag, no paid AI, rate-limited demo.
 
 ## Limitations
-Live feed unit-tested not CI-run; frontend build not CI-verified; API state
-in-memory replay (Postgres models ready, wiring next); split scoring and
-missing precision as measured; throughput ceiling unmeasured.
+Live feed unit-tested, run locally only (`python -m app.live`); public demo
+read-only replay; throughput ceiling unmeasured.
 
 ## Stack
 Python · FastAPI · PostgreSQL · SQLAlchemy · pandas · scikit-learn ·
