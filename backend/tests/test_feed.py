@@ -15,3 +15,13 @@ def test_parse_match_decimal():
         "time":"2026-01-01T00:00:00.000000Z"})
     assert t["price"]==Decimal("3400.50") and t["trade_time"].tzinfo
     assert parse_match({"type":"heartbeat"}) is None
+
+def test_parse_rest_trade():
+    from app.feed import parse_rest_trade
+    t=parse_rest_trade({"trade_id":9,"side":"buy","price":"97000.00","size":"0.01","time":"2026-01-01T00:00:00Z"},"BTC-USD")
+    assert t["trade_id"]==9 and t["product_id"]=="BTC-USD"
+
+def test_heartbeat_gap_not_double_counted():
+    g=GapTracker(); g.observe("BTC-USD",100)
+    assert g.observe("BTC-USD",105)==[101,102,103,104]
+    assert g.observe("BTC-USD",105)==[]  # heartbeat repeat, no double gap
