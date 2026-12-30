@@ -33,7 +33,14 @@ No Kafka: no measured need yet.
 | Rules only | 0.690 | 0.817 | 0.748 |
 | Rules + ML | 0.651 | 1.000 | 0.789 |
 
-Synthetic results, not production claims.
+Synthetic results, not production claims. Flags are grouped one exception
+per trade: 418 flags → 275 open exceptions (rules+ML). Per-type evaluation
+above is unchanged by grouping; trade-level grouped scores: rules
+precision/recall/F1 1.0/1.0/1.0 (267 trades), rules+ML 0.971/1.0/0.985
+(275 trades) — ML adds 8 false-positive trades.
+Live demo: https://spurtik0708.github.io/LedgerLens/ (generated demo.json
+from the real pipeline in the Pages workflow; approve/reject is
+browser-only demo, resets on refresh).
 
 ## Run locally
 ```bash
