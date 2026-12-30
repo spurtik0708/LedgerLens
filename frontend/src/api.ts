@@ -11,3 +11,5 @@ export const getAudit = () => fetch(`${base}/api/audit`).then(r=>{if(!r.ok)throw
 // Pages demo: generated demo.json from real pipeline (export_demo.py)
 let _demo:any=null;
 async function demo(){ if(!_demo) _demo=await fetch(`${import.meta.env.BASE_URL}demo.json`).then(r=>r.json()); return _demo; }
+
+export const getAgent = () => fetch(`${base}/api/agent`).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(async()=>(await demo()).agent);

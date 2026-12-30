@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
-import { getOverview, getExceptions, getEvaluation, getAudit, act, Overview, Exc } from "./api";
+import { getOverview, getExceptions, getEvaluation, getAudit, getAgent, act, Overview, Exc } from "./api";
 
 export default function App() {
   const [dark, setDark] = useState(true);
-  const [tab, setTab] = useState<"overview"|"queue"|"eval"|"audit">("overview");
+  const [tab, setTab] = useState<"overview"|"queue"|"eval"|"audit"|"agent">("overview");
   const [ov, setOv] = useState<Overview|null>(null);
   const [items, setItems] = useState<Exc[]>([]);
   const [ev, setEv] = useState<any>(null);
-  const [audit, setAudit] = useState<any[]>([]);
+  const [audit, setAudit] = useState<any[]>([]); const [agent,setAgent]=useState<any>(null);
   const [err, setErr] = useState(""); const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState(""); const [demo, setDemo] = useState(0);
   const [search, setSearch] = useState(""); const [decisions,setDecisions]=useState<Record<number,string>>({}); const [shownCount,setShownCount]=useState(50); const [allTypes,setAllTypes]=useState<string[]>([]);
-  useEffect(() => { Promise.all([getOverview(), getExceptions(), getEvaluation(), getAudit()])
-    .then(([o,e,v,a]) => { setOv(o); setItems(e.items); setEv(v); setAudit(a.items||[]); setAllTypes([...new Set(e.items.flatMap((i:any)=>i.types||[i.type]))] as string[]); })
+  useEffect(() => { Promise.all([getOverview(), getExceptions(), getEvaluation(), getAudit(), getAgent()])
+    .then(([o,e,v,a,ag]) => { setAgent(ag); setOv(o); setItems(e.items); setEv(v); setAudit(a.items||[]); setAllTypes([...new Set(e.items.flatMap((i:any)=>i.types||[i.type]))] as string[]); })
     .catch(() => setErr("Could not load demo data."))
     .finally(() => setLoading(false)); }, []);
   const shown = useMemo(()=>items.filter(i=>!search || String(i.trade_id).includes(search) || i.type.includes(search)),[items,search]);
@@ -29,7 +29,7 @@ export default function App() {
     <aside>
       <div className="logo">◉ LedgerLens</div>
       <div className="badge">SIMULATED LEDGER</div>
-      <nav>{([["overview","▦ Overview"],["queue","⚠ Exceptions"],["eval","◎ Evaluation"],["audit","☰ Audit trail"]] as const).map(([t,l]) =>
+      <nav>{([["overview","▦ Overview"],["queue","⚠ Exceptions"],["eval","◎ Evaluation"],["audit","☰ Audit trail"],["agent","🤖 Agent"]] as const).map(([t,l]) =>
         <button key={t} className={tab===t?"on":""} onClick={()=>setTab(t)}>{l}</button>)}</nav>
       <div className="sidefoot">
         <button onClick={()=>{setDemo(1);setTab("overview")}}>▶ Guided demo</button>
@@ -102,6 +102,21 @@ export default function App() {
         <table><thead><tr><th>Exception</th><th>Action</th><th>Actor</th><th>When</th></tr></thead>
         <tbody>{audit.map(a=><tr key={a.id}><td>{a.exception_id}</td><td>{a.action}</td>
           <td>{a.actor}</td><td>{a.created_at}</td></tr>)}</tbody></table>}</div></section>}
+      {tab==="agent" && agent && <section>
+        <p className="note">{agent.label}</p>
+        <div className="panel"><h3>Evaluation vs rules baseline</h3>
+        <p>Agent accuracy {agent.eval.agent_accuracy} · baseline {agent.eval.baseline_accuracy} ·
+        unsupported evidence {agent.eval.unsupported_evidence} · steps {agent.eval.avg_steps} ·
+        latency {agent.eval.avg_latency_ms}ms · cost ${agent.eval.cost_per_case_usd}/case</p></div>
+        {agent.runs.map((r:any)=><div className="panel" key={r.trade_id}>
+          <b>Trade {r.trade_id}: {r.cause}</b> · confidence {r.confidence}
+          <p>Evidence IDs: {r.evidence.join(", ")} · Proposed: {r.action}</p>
+          <ol>{r.trace.map((t:any)=><li key={t.step}>{t.tool}({JSON.stringify(t.args)})</li>)}</ol>
+          <button className="ok" disabled={!!decisions[r.trade_id]} onClick={()=>setDecisions(d=>({...d,[r.trade_id]:"approved (demo, resets on refresh)"}))}>Approve</button>{" "}
+          <button className="no" disabled={!!decisions[r.trade_id]} onClick={()=>setDecisions(d=>({...d,[r.trade_id]:"rejected (demo, resets on refresh)"}))}>Reject</button>
+          {decisions[r.trade_id] && <span> {decisions[r.trade_id]}</span>}
+        </div>)}
+      </section>}
       <footer>LedgerLens · SIMULATED ledger · no employer/client data · live feed private only</footer>
     </main>
   </div>;
