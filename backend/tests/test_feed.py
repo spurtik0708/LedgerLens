@@ -25,3 +25,9 @@ def test_heartbeat_gap_not_double_counted():
     g=GapTracker(); g.observe("BTC-USD",100)
     assert g.observe("BTC-USD",105)==[101,102,103,104]
     assert g.observe("BTC-USD",105)==[]  # heartbeat repeat, no double gap
+
+def test_heartbeat_includes_last_trade():
+    g=GapTracker(); g.observe("BTC-USD",100)
+    # heartbeat says last=105, trades 101-105 never arrived incl 105
+    assert g.observe_heartbeat("BTC-USD",105)==[101,102,103,104,105]
+    assert g.observe_heartbeat("BTC-USD",105)==[]
