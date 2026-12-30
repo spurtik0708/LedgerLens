@@ -4,7 +4,7 @@ import json, pathlib
 from collections import Counter
 from app.replay import synthetic_trades, build_ledger
 from app.matching import reconcile
-from app.detection import rule_flags, ml_flags, evaluate
+from app.detection import rule_flags, ml_flags, evaluate, group_flags
 
 def build():
     trades = synthetic_trades(2000, seed=42)
@@ -16,12 +16,14 @@ def build():
         "overview": {"ledger": "SIMULATED", "trades": len(trades),
             "entries": len(entries), "matched": len(recon.matches),
             "match_rate": round(len(recon.matches)/len(trades), 4),
-            "open_exceptions": len(all_flags),
+            "open_exceptions": len(group_flags(all_flags)),
             "stages": dict(Counter(m.stage for m in recon.matches))},
-        "exceptions": {"count": len(all_flags), "items": [
-            dict(id=i+1, trade_id=f.trade_id, type=f.exception_type,
-                 severity=f.severity, reason=f.reason, source=f.source,
-                 status="open", assignee=None) for i, f in enumerate(all_flags)]},
+        "exceptions": {"count": len(group_flags(all_flags)), "items": [
+            dict(id=i+1, trade_id=g["trade_id"], type=", ".join(g["types"]),
+                 types=g["types"], severity=g["severity"],
+                 reason=" ".join(g["reasons"]), reasons=g["reasons"],
+                 source=g["source"], status="open", assignee=None)
+            for i, g in enumerate(group_flags(all_flags))]},
         "evaluation": {"ledger": "SIMULATED",
             "rules_only": evaluate(flags, errors),
             "rules_ml": evaluate(all_flags, errors)},

@@ -76,3 +76,14 @@ def evaluate(flags, injected):
     for et in sorted({t for _,t in truth}):
         by[et]=prf({x for x in pred if x[1]==et},{x for x in truth if x[1]==et})
     return dict(overall=prf(pred,truth),by_error_type=by)
+
+def group_flags(flags):
+    """One exception per trade, listing every flag reason/type."""
+    by={}
+    for f in flags:
+        g=by.setdefault(f.trade_id,dict(trade_id=f.trade_id,types=[],reasons=[],
+            severity=f.severity,source=f.source))
+        if f.exception_type not in g["types"]: g["types"].append(f.exception_type)
+        g["reasons"].append(f.reason)
+        if f.severity=="high": g["severity"]="high"
+    return list(by.values())
