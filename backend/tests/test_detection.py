@@ -21,3 +21,16 @@ def test_ml_adds_unusual():
     flags=rule_flags(trades,entries,recon)+ml_flags(trades,entries)
     ev=evaluate(flags,errors)
     assert ev["overall"]["f1"]>0.5
+
+def test_unusual_not_flagged_missing():
+    trades,entries,errors,recon=run()
+    flags=rule_flags(trades,entries,recon)
+    unusual={e["trade_id"] for e in errors if e["error_type"]=="unusual_activity"}
+    missing_flagged={f.trade_id for f in flags if f.exception_type=="missing"}
+    assert not (unusual & missing_flagged)
+
+def test_split_not_counted_as_error():
+    trades,entries,errors,recon=run()
+    flags=rule_flags(trades,entries,recon)
+    ev=evaluate(flags,errors)
+    assert "split_entry" not in ev["by_error_type"]
