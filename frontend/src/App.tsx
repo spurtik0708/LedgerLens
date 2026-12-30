@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getOverview, getExceptions, getEvaluation, getAudit, act, Overview, Exc } from "./api";
 
 export default function App() {
@@ -6,57 +6,100 @@ export default function App() {
   const [tab, setTab] = useState<"overview"|"queue"|"eval"|"audit">("overview");
   const [ov, setOv] = useState<Overview|null>(null);
   const [items, setItems] = useState<Exc[]>([]);
-  const [ev, setEv] = useState<any>(null); const [audit, setAudit] = useState<any[]>([]);
+  const [ev, setEv] = useState<any>(null);
+  const [audit, setAudit] = useState<any[]>([]);
   const [err, setErr] = useState(""); const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState(""); const [demo, setDemo] = useState(0);
+  const [search, setSearch] = useState("");
   useEffect(() => { Promise.all([getOverview(), getExceptions(), getEvaluation(), getAudit()])
     .then(([o,e,v,a]) => { setOv(o); setItems(e.items); setEv(v); setAudit(a.items||[]); })
-    .catch(() => setErr("API unreachable — is the backend running?"))
+    .catch(() => setErr("Could not load demo data."))
     .finally(() => setLoading(false)); }, []);
+  const shown = useMemo(()=>items.filter(i=>!search || String(i.trade_id).includes(search) || i.type.includes(search)),[items,search]);
+  const byType = useMemo(()=>{const m:Record<string,number>={};items.forEach(i=>m[i.type]=(m[i.type]||0)+1);return Object.entries(m).sort((a,b)=>b[1]-a[1])},[items]);
   const demoSteps = ["Overview: match rate + open exceptions (SIMULATED ledger)",
-    "Queue: filter by type, read plain-English reason, approve/reject",
+    "Queue: filter, read plain-English reason, approve/reject (demo, resets on refresh)",
     "Evaluation: precision/recall/F1 rules vs rules+ML vs injected labels"];
-  return <div className={dark?"dark":"light"}>
-    <header><h1>LedgerLens <span>SIMULATED</span></h1>
-      <button onClick={()=>setDark(!dark)}>{dark?"☀️":"🌙"}</button>
-      <button onClick={()=>{setDemo(1);setTab("overview")}}>▶ Guided demo</button></header>
-    {demo>0 && <div className="demo">{demoSteps[demo-1]}
-      <button onClick={()=>{ if(demo<3){setDemo(demo+1);setTab(demo===1?"queue":"eval")} else setDemo(0)}}>
-      {demo<3?"Next":"Finish"}</button></div>}
-    <nav>{(["overview","queue","eval","audit"] as const).map(t =>
-      <button key={t} className={tab===t?"on":""} onClick={()=>setTab(t)}>{t}</button>)}</nav>
-    {loading && <p>Loading…</p>} {err && <p className="err">{err}</p>}
-    {!loading && !err && tab==="overview" && ov && <section>
-      <div className="cards">
-        <div>Trades<b>{ov.trades}</b></div><div>Matched<b>{ov.matched}</b></div>
-        <div>Match rate<b>{(ov.match_rate*100).toFixed(1)}%</b></div>
-        <div>Open exceptions<b>{ov.open_exceptions}</b></div></div>
-      <p>Stages: {Object.entries(ov.stages).map(([k,v])=>`${k} ${v}`).join(" · ")}</p></section>}
-    {tab==="queue" && <section><p>Demo mode: approve/reject works in browser only, resets on refresh.</p>
-      <select value={filter} onChange={e=>{setFilter(e.target.value);
-        getExceptions(e.target.value).then(r=>setItems(r.items))}}>
-        <option value="">All types</option>
-        {["missing","duplicate","amount_mismatch","quantity_mismatch","late_posting","unusual_activity"].map(t=><option key={t}>{t}</option>)}
-      </select>
-      {items.length===0 ? <p>No exceptions — clean run 🎉</p> : items.map(e =>
-        <article key={e.id}><b>{e.type}</b> · {e.severity} · trade {e.trade_id} · {e.status}
-          <p>{e.reason}</p>
-          <button onClick={()=>act(e.id,"approve").then(()=>getExceptions(filter).then(r=>setItems(r.items))).catch(()=>setItems(items.map(x=>x.id===e.id?{...x,status:"approved (demo, resets on refresh)"}:x)))}>Approve</button>
-          <button onClick={()=>act(e.id,"reject").then(()=>getExceptions(filter).then(r=>setItems(r.items))).catch(()=>setItems(items.map(x=>x.id===e.id?{...x,status:"rejected (demo, resets on refresh)"}:x)))}>Reject</button>
-        </article>)}</section>}
-    {tab==="eval" && ev && <section>
-      <table><thead><tr><th>Mode</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead>
-      <tbody>{[["Rules only",ev.rules_only],["Rules + ML",ev.rules_ml]].map(([n,m]:any)=>
-        <tr key={n}><td>{n}</td><td>{m.overall.precision}</td><td>{m.overall.recall}</td><td>{m.overall.f1}</td></tr>)}</tbody></table>
-      <h3>F1 by error type (rules + ML)</h3>
-      {Object.entries(ev.rules_ml.by_error_type).map(([t,m]:any)=>
-        <div key={t} className="bar"><span>{t}</span>
-          <div className="track"><div className="fill" style={{width:`${m.f1*100}%`}}/></div>
-          <b>{m.f1}</b></div>)}
-    </section>}
-    {tab==="audit" && <section>{audit.length===0 ? <p>No actions yet.</p> :
-      <table><thead><tr><th>Exception</th><th>Action</th><th>Actor</th><th>When</th></tr></thead>
-      <tbody>{audit.map(a=><tr key={a.id}><td>{a.exception_id}</td><td>{a.action}</td>
-        <td>{a.actor}</td><td>{a.created_at}</td></tr>)}</tbody></table>}</section>}
+  const doAct=(e:Exc,a:string)=>act(e.id,a).then(()=>getExceptions(filter).then(r=>setItems(r.items)))
+    .catch(()=>setItems(items.map(x=>x.id===e.id?{...x,status:`${a==="approve"?"approved":"rejected"} (demo, resets on refresh)`}:x)));
+  return <div className={dark?"app dark":"app light"}>
+    <aside>
+      <div className="logo">◉ LedgerLens</div>
+      <div className="badge">SIMULATED LEDGER</div>
+      <nav>{([["overview","▦ Overview"],["queue","⚠ Exceptions"],["eval","◎ Evaluation"],["audit","☰ Audit trail"]] as const).map(([t,l]) =>
+        <button key={t} className={tab===t?"on":""} onClick={()=>setTab(t)}>{l}</button>)}</nav>
+      <div className="sidefoot">
+        <button onClick={()=>{setDemo(1);setTab("overview")}}>▶ Guided demo</button>
+        <button onClick={()=>setDark(!dark)}>{dark?"☀ Light":"🌙 Dark"}</button>
+        <a href="https://github.com/spurtik0708/LedgerLens" target="_blank">GitHub ↗</a>
+        <p>Replay demo · read-only<br/>Real pipeline output</p>
+      </div>
+    </aside>
+    <main>
+      <header><div><h1>Reconciliation Command Centre</h1>
+        <p>BTC-USD · ETH-USD trades vs simulated internal ledger</p></div>
+        <span className="live">● FEED: REPLAY</span></header>
+      {demo>0 && <div className="demo">{demoSteps[demo-1]}
+        <button onClick={()=>{ if(demo<3){setDemo(demo+1);setTab(demo===1?"queue":"eval")} else setDemo(0)}}>
+        {demo<3?"Next →":"Finish"}</button></div>}
+      {loading && <div className="skeleton">Loading pipeline…</div>}
+      {err && <p className="err">{err}</p>}
+      {!loading && !err && tab==="overview" && ov && <section>
+        <div className="cards">
+          {[["Trades",ov.trades],["Matched",ov.matched],["Match rate",`${(ov.match_rate*100).toFixed(1)}%`],["Open exceptions",ov.open_exceptions]].map(([l,v])=>
+            <div className="card" key={l as string}><span>{l}</span><b>{v}</b></div>)}
+        </div>
+        <div className="grid2">
+          <div className="panel"><h3>Matching stages</h3>
+            {Object.entries(ov.stages).map(([k,v])=><div className="bar" key={k}><span>{k}</span>
+              <div className="track"><div className="fill" style={{width:`${(v as number)/ov.matched*100}%`}}/></div><b>{v as number}</b></div>)}
+          </div>
+          <div className="panel"><h3>Exceptions by type</h3>
+            {byType.map(([k,v])=><div className="bar" key={k}><span>{k}</span>
+              <div className="track"><div className="fill warn" style={{width:`${v/Math.max(...byType.map(x=>x[1]))*100}%`}}/></div><b>{v}</b></div>)}
+          </div>
+        </div>
+        {ev && <div className="panel"><h3>Detection quality</h3>
+          <p>Rules F1 <b>{ev.rules_only.overall.f1}</b> → Rules+ML F1 <b>{ev.rules_ml.overall.f1}</b> · recall {ev.rules_ml.overall.recall}</p></div>}
+      </section>}
+      {tab==="queue" && <section>
+        <p className="note">Demo mode: approve/reject works in browser only, resets on refresh.</p>
+        <div className="toolbar">
+          <select value={filter} onChange={e=>{setFilter(e.target.value);
+            getExceptions(e.target.value).then(r=>setItems(r.items))}}>
+            <option value="">All types</option>
+            {["missing","duplicate","amount_mismatch","quantity_mismatch","late_posting","unusual_activity"].map(t=><option key={t}>{t}</option>)}
+          </select>
+          <input placeholder="Search trade / type…" value={search} onChange={e=>setSearch(e.target.value)}/>
+          <span>{shown.length} shown</span>
+        </div>
+        {shown.length===0 ? <p>No exceptions — clean run 🎉</p> : shown.slice(0,50).map(e =>
+          <article key={e.id} className={`exc sev-${e.severity}`}>
+            <div><b>{e.type}</b> <span className="pill">{e.severity}</span> <span className="pill">{e.source}</span>
+            <span> trade {e.trade_id} · {e.status}</span><p>{e.reason}</p></div>
+            <div className="actions">
+              <button className="ok" onClick={()=>doAct(e,"approve")}>Approve</button>
+              <button className="no" onClick={()=>doAct(e,"reject")}>Reject</button>
+            </div>
+          </article>)}
+      </section>}
+      {tab==="eval" && ev && <section>
+        <div className="panel"><h3>Overall</h3>
+        <table><thead><tr><th>Mode</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead>
+        <tbody>{[["Rules only",ev.rules_only],["Rules + ML",ev.rules_ml]].map(([n,m]:any)=>
+          <tr key={n}><td>{n}</td><td>{m.overall.precision}</td><td>{m.overall.recall}</td><td><b>{m.overall.f1}</b></td></tr>)}</tbody></table></div>
+        <div className="panel"><h3>F1 by error type (rules + ML)</h3>
+        {Object.entries(ev.rules_ml.by_error_type).map(([t,m]:any)=>
+          <div key={t} className="bar"><span>{t}</span>
+            <div className="track"><div className="fill" style={{width:`${m.f1*100}%`}}/></div><b>{m.f1}</b></div>)}
+        <p className="note">Synthetic labelled data, seed 42. Split entries correctly matched = normal.</p></div>
+      </section>}
+      {tab==="audit" && <section><div className="panel">
+        {audit.length===0 ? <p>No actions yet in this demo.</p> :
+        <table><thead><tr><th>Exception</th><th>Action</th><th>Actor</th><th>When</th></tr></thead>
+        <tbody>{audit.map(a=><tr key={a.id}><td>{a.exception_id}</td><td>{a.action}</td>
+          <td>{a.actor}</td><td>{a.created_at}</td></tr>)}</tbody></table>}</div></section>}
+      <footer>LedgerLens · SIMULATED ledger · no employer/client data · live feed private only</footer>
+    </main>
   </div>;
 }
