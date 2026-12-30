@@ -10,7 +10,7 @@ export default function App() {
   const [audit, setAudit] = useState<any[]>([]); const [agent,setAgent]=useState<any>(null);
   const [err, setErr] = useState(""); const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState(""); const [demo, setDemo] = useState(0);
-  const [search, setSearch] = useState(""); const [decisions,setDecisions]=useState<Record<number,string>>({}); const [shownCount,setShownCount]=useState(50); const [allTypes,setAllTypes]=useState<string[]>([]);
+  const [search, setSearch] = useState(""); const [chat,setChat]=useState<{q:string;a:string}[]>([]); const [chatQ,setChatQ]=useState(""); const [decisions,setDecisions]=useState<Record<number,string>>({}); const [shownCount,setShownCount]=useState(50); const [allTypes,setAllTypes]=useState<string[]>([]);
   useEffect(() => { Promise.all([getOverview(), getExceptions(), getEvaluation(), getAudit(), getAgent()])
     .then(([o,e,v,a,ag]) => { setAgent(ag); setOv(o); setItems(e.items); setEv(v); setAudit(a.items||[]); setAllTypes([...new Set(e.items.flatMap((i:any)=>i.types||[i.type]))] as string[]); })
     .catch(() => setErr("Could not load demo data."))
@@ -25,6 +25,15 @@ export default function App() {
       setDecisions(d=>({...d,[e.id]:st}));
       setOv(o=>o?{...o,open_exceptions:o.open_exceptions-1}:o);
       setAudit(x=>[{id:Date.now(),exception_id:e.id,action:a,actor:"demo visitor",created_at:new Date().toLocaleString()},...x]); });
+  const ask=(q:string)=>{ const s=q.toLowerCase(); let a="I can answer about match rate, exceptions, evaluation, agent, or a trade ID. Try: 'why 275 exceptions?'";
+    if(!ov||!ev) a="Data still loading.";
+    else if(s.includes("match")) a=`${ov.matched} of ${ov.trades} trades matched (${(ov.match_rate*100).toFixed(1)}%). Stages: ${JSON.stringify(ov.stages)}`;
+    else if(s.includes("exception")||s.includes("275")) a=`${ov.open_exceptions} grouped exceptions (one per trade). By type: ${byType.map(([k,v])=>k+" "+v).join(", ")}`;
+    else if(s.includes("f1")||s.includes("accuracy")||s.includes("evaluation")) a=`Rules F1 ${ev.rules_only.overall.f1}, rules+ML F1 ${ev.rules_ml.overall.f1}, recall ${ev.rules_ml.overall.recall} (synthetic labelled data).`;
+    else if(s.includes("agent")) a=agent?`Free deterministic agent: accuracy ${agent.eval.agent_accuracy}, baseline ${agent.eval.baseline_accuracy}, $${agent.eval.cost_per_case_usd}/case, ${agent.eval.avg_steps} steps.`:"Agent data loading.";
+    else if(s.includes("simulat")||s.includes("real")) a="All demo data is synthetic, ledger is SIMULATED. No employer/client data.";
+    else { const m=s.match(/\d+/); if(m){ const e=items.find(i=>i.trade_id===Number(m[0])); a=e?`Trade ${e.trade_id}: ${e.type}. ${e.reason}`:`No exception found for trade ${m[0]} in loaded data.`; } }
+    setChat(c=>[...c,{q,a}]); setChatQ(""); };
   return <div className={dark?"app dark":"app light"}>
     <aside>
       <div className="logo">◉ LedgerLens</div>
@@ -117,6 +126,12 @@ export default function App() {
           {decisions[r.trade_id] && <span> {decisions[r.trade_id]}</span>}
         </div>)}
       </section>}
+      <div className="panel"><h3>💬 Ask LedgerLens</h3>
+        {chat.map((c,i)=><div key={i}><p><b>You:</b> {c.q}</p><p><b>LedgerLens:</b> {c.a}</p></div>)}
+        <div className="toolbar"><input placeholder="Ask about exceptions, F1, agent, trade 1085…" value={chatQ}
+          onChange={e=>setChatQ(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&chatQ)ask(chatQ)}}/>
+        <button className="ok" onClick={()=>chatQ&&ask(chatQ)}>Ask</button></div>
+        <p className="note">Free rule-based chatbot over real demo data. No API key, no paid model.</p></div>
       <footer>LedgerLens · SIMULATED ledger · no employer/client data · live feed private only</footer>
     </main>
   </div>;
