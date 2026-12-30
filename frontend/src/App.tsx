@@ -16,7 +16,7 @@ export default function App() {
     .catch(() => setErr("Could not load demo data."))
     .finally(() => setLoading(false)); }, []);
   const shown = useMemo(()=>items.filter(i=>!search || String(i.trade_id).includes(search) || i.type.includes(search)),[items,search]);
-  const byType = useMemo(()=>{const m:Record<string,number>={};items.forEach(i=>m[i.type]=(m[i.type]||0)+1);return Object.entries(m).sort((a,b)=>b[1]-a[1])},[items]);
+  const byType = useMemo(()=>{const m:Record<string,number>={};items.forEach((i:any)=>(i.types||[i.type]).forEach((t:string)=>m[t]=(m[t]||0)+1));return Object.entries(m).sort((a,b)=>b[1]-a[1])},[items]);
   const demoSteps = ["Overview: match rate + open exceptions (SIMULATED ledger)",
     "Queue: filter, read plain-English reason, approve/reject (demo, resets on refresh)",
     "Evaluation: precision/recall/F1 rules vs rules+ML vs injected labels"];
