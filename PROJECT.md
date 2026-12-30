@@ -185,17 +185,24 @@ Setting `LEDGERLENS_READONLY=1` blocks write requests.
 Next: test with error types the rules were not designed for, connect the live feed to matching, group exceptions in the API and measure throughput.
 
 
-## Investigation agent + chatbot (free, no paid model)
-- Agent: plain Python deterministic loop, 5 read-only tools (get trade,
-  ledger entries, related exceptions, recalculate, policy), trace logging,
-  evidence IDs, confidence, "cannot determine" on weak evidence, human
-  approve/reject only. Never sees injected error labels.
-- Evaluation (generated, `python -m app.agent_eval`): 100 cases,
-  agent accuracy 1.0, rules baseline 1.0,
-  unsupported evidence 0, 5.0 steps,
-  ~0.47ms, $0/case. Unseen wrong-side cases mostly
-  "cannot determine"; unsolvable + prompt-injection cases escalate safely.
+## Rule-based investigator + chatbot (free, no paid model)
+- Rule-based investigator: plain Python deterministic loop,
+  5 read-only tools (get trade, ledger entries, related exceptions,
+  recalculate, policy), trace logging, evidence IDs, confidence,
+  "cannot determine" on weak evidence, human approve/reject only.
+  Checks side, product and price as well as quantity and amount.
+  Never sees injected error labels.
+- Evaluation (generated, `python -m app.investigator_eval`): known types
+  100/100 correct cause and action,
+  baseline 100/100;
+  new error types (wrong side/product, price mismatch, fee deducted)
+  78/80 cause and action, baseline 0 — expected, because the baseline has no rules for the new error types;
+  unsolvable 20/20,
+  unflagged clean 20/20;
+  unsupported evidence 0, $0/case.
+- No prompt-injection claim: no model reads record text, so that test
+  would prove nothing. Revisit only if an LLM is added.
 - Chatbot "Ask LedgerLens": free rule-based Q&A over real demo data
-  (match rate, exceptions, F1, agent, trade ID). No API key in repo/browser.
-- Public demo shows saved real agent runs, labelled. Design:
-  docs/AGENT_DESIGN.md, policy: docs/POLICY.md. Tests: 29.
+  (match rate, exceptions, F1, investigator, trade ID). No API key.
+- Public demo shows saved real investigator runs, labelled. Design:
+  docs/INVESTIGATOR_DESIGN.md, policy: docs/POLICY.md.
