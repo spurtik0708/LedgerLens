@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react";
-import { getOverview, getExceptions, getEvaluation, act, Overview, Exc } from "./api";
+import { getOverview, getExceptions, getEvaluation, getAudit, act, Overview, Exc } from "./api";
 
 export default function App() {
   const [dark, setDark] = useState(true);
-  const [tab, setTab] = useState<"overview"|"queue"|"eval">("overview");
+  const [tab, setTab] = useState<"overview"|"queue"|"eval"|"audit">("overview");
   const [ov, setOv] = useState<Overview|null>(null);
   const [items, setItems] = useState<Exc[]>([]);
-  const [ev, setEv] = useState<any>(null);
+  const [ev, setEv] = useState<any>(null); const [audit, setAudit] = useState<any[]>([]);
   const [err, setErr] = useState(""); const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState(""); const [demo, setDemo] = useState(0);
-  useEffect(() => { Promise.all([getOverview(), getExceptions(), getEvaluation()])
-    .then(([o,e,v]) => { setOv(o); setItems(e.items); setEv(v); })
+  useEffect(() => { Promise.all([getOverview(), getExceptions(), getEvaluation(), getAudit()])
+    .then(([o,e,v,a]) => { setOv(o); setItems(e.items); setEv(v); setAudit(a.items||[]); })
     .catch(() => setErr("API unreachable — is the backend running?"))
     .finally(() => setLoading(false)); }, []);
   const demoSteps = ["Overview: match rate + open exceptions (SIMULATED ledger)",
@@ -23,7 +23,7 @@ export default function App() {
     {demo>0 && <div className="demo">{demoSteps[demo-1]}
       <button onClick={()=>{ if(demo<3){setDemo(demo+1);setTab(demo===1?"queue":"eval")} else setDemo(0)}}>
       {demo<3?"Next":"Finish"}</button></div>}
-    <nav>{(["overview","queue","eval"] as const).map(t =>
+    <nav>{(["overview","queue","eval","audit"] as const).map(t =>
       <button key={t} className={tab===t?"on":""} onClick={()=>setTab(t)}>{t}</button>)}</nav>
     {loading && <p>Loading…</p>} {err && <p className="err">{err}</p>}
     {!loading && !err && tab==="overview" && ov && <section>
@@ -44,6 +44,19 @@ export default function App() {
           <button onClick={()=>act(e.id,"approve").then(()=>getExceptions(filter).then(r=>setItems(r.items)))}>Approve</button>
           <button onClick={()=>act(e.id,"reject").then(()=>getExceptions(filter).then(r=>setItems(r.items)))}>Reject</button>
         </article>)}</section>}
-    {tab==="eval" && ev && <section><pre>{JSON.stringify(ev,null,2)}</pre></section>}
+    {tab==="eval" && ev && <section>
+      <table><thead><tr><th>Mode</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead>
+      <tbody>{[["Rules only",ev.rules_only],["Rules + ML",ev.rules_ml]].map(([n,m]:any)=>
+        <tr key={n}><td>{n}</td><td>{m.overall.precision}</td><td>{m.overall.recall}</td><td>{m.overall.f1}</td></tr>)}</tbody></table>
+      <h3>F1 by error type (rules + ML)</h3>
+      {Object.entries(ev.rules_ml.by_error_type).map(([t,m]:any)=>
+        <div key={t} className="bar"><span>{t}</span>
+          <div className="track"><div className="fill" style={{width:`${m.f1*100}%`}}/></div>
+          <b>{m.f1}</b></div>)}
+    </section>}
+    {tab==="audit" && <section>{audit.length===0 ? <p>No actions yet.</p> :
+      <table><thead><tr><th>Exception</th><th>Action</th><th>Actor</th><th>When</th></tr></thead>
+      <tbody>{audit.map(a=><tr key={a.id}><td>{a.exception_id}</td><td>{a.action}</td>
+        <td>{a.actor}</td><td>{a.created_at}</td></tr>)}</tbody></table>}</section>}
   </div>;
 }

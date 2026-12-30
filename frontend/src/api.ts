@@ -5,3 +5,5 @@ export const getOverview = ():Promise<Overview> => fetch(`${base}/api/overview`)
 export const getExceptions = (type=""):Promise<{count:number;items:Exc[]}> => fetch(`${base}/api/exceptions${type?`?type=${type}`:""}`).then(r=>r.json());
 export const getEvaluation = () => fetch(`${base}/api/evaluation`).then(r=>r.json());
 export const act = (id:number,action:string,actor="demo") => fetch(`${base}/api/exceptions/${id}/${action}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({actor})}).then(r=>r.json());
+
+export const getAudit = () => fetch(`${base}/api/audit`).then(r=>r.json());

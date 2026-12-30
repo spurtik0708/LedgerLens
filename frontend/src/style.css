@@ -5,3 +5,7 @@ body{font-family:system-ui;margin:0}.dark{background:#0b1020;color:#e6e9f5;min-h
 .cards b{display:block;font-size:28px}button{margin:4px;padding:8px 14px;border-radius:10px;cursor:pointer}
 nav button.on{background:#6ee7b7}article{border:1px solid #8884;padding:12px;border-radius:12px;margin:8px 0}
 .err{color:#f87171}header span{background:#f59e0b;color:#000;padding:2px 8px;border-radius:8px;font-size:12px}
+
+table{border-collapse:collapse;margin:12px 0}th,td{border:1px solid #8886;padding:8px 14px;text-align:left}
+.bar{display:flex;align-items:center;gap:10px;margin:6px 0}.bar span{width:180px}
+.track{flex:1;height:14px;background:#8883;border-radius:7px}.fill{height:100%;background:#6ee7b7;border-radius:7px}
