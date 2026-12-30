@@ -3,6 +3,8 @@
 Real-time reconciliation & anomaly detection platform.
 **Ledger is SIMULATED everywhere. No employer/client data, code, formats or rules.**
 
+Full documentation: [PROJECT.md](PROJECT.md)
+
 ## What it does
 Ingests BTC-USD / ETH-USD trades, reconciles against a simulated internal
 ledger with seeded labelled errors, flags exceptions with plain-English
