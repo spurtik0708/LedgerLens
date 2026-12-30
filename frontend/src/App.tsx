@@ -1,0 +1,49 @@
+import { useEffect, useState } from "react";
+import { getOverview, getExceptions, getEvaluation, act, Overview, Exc } from "./api";
+
+export default function App() {
+  const [dark, setDark] = useState(true);
+  const [tab, setTab] = useState<"overview"|"queue"|"eval">("overview");
+  const [ov, setOv] = useState<Overview|null>(null);
+  const [items, setItems] = useState<Exc[]>([]);
+  const [ev, setEv] = useState<any>(null);
+  const [err, setErr] = useState(""); const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState(""); const [demo, setDemo] = useState(0);
+  useEffect(() => { Promise.all([getOverview(), getExceptions(), getEvaluation()])
+    .then(([o,e,v]) => { setOv(o); setItems(e.items); setEv(v); })
+    .catch(() => setErr("API unreachable — is the backend running?"))
+    .finally(() => setLoading(false)); }, []);
+  const demoSteps = ["Overview: match rate + open exceptions (SIMULATED ledger)",
+    "Queue: filter by type, read plain-English reason, approve/reject",
+    "Evaluation: precision/recall/F1 rules vs rules+ML vs injected labels"];
+  return <div className={dark?"dark":"light"}>
+    <header><h1>LedgerLens <span>SIMULATED</span></h1>
+      <button onClick={()=>setDark(!dark)}>{dark?"☀️":"🌙"}</button>
+      <button onClick={()=>{setDemo(1);setTab("overview")}}>▶ Guided demo</button></header>
+    {demo>0 && <div className="demo">{demoSteps[demo-1]}
+      <button onClick={()=>{ if(demo<3){setDemo(demo+1);setTab(demo===1?"queue":"eval")} else setDemo(0)}}>
+      {demo<3?"Next":"Finish"}</button></div>}
+    <nav>{(["overview","queue","eval"] as const).map(t =>
+      <button key={t} className={tab===t?"on":""} onClick={()=>setTab(t)}>{t}</button>)}</nav>
+    {loading && <p>Loading…</p>} {err && <p className="err">{err}</p>}
+    {!loading && !err && tab==="overview" && ov && <section>
+      <div className="cards">
+        <div>Trades<b>{ov.trades}</b></div><div>Matched<b>{ov.matched}</b></div>
+        <div>Match rate<b>{(ov.match_rate*100).toFixed(1)}%</b></div>
+        <div>Open exceptions<b>{ov.open_exceptions}</b></div></div>
+      <p>Stages: {Object.entries(ov.stages).map(([k,v])=>`${k} ${v}`).join(" · ")}</p></section>}
+    {tab==="queue" && <section>
+      <select value={filter} onChange={e=>{setFilter(e.target.value);
+        getExceptions(e.target.value).then(r=>setItems(r.items))}}>
+        <option value="">All types</option>
+        {["missing","duplicate","amount_mismatch","quantity_mismatch","late_posting","unusual_activity"].map(t=><option key={t}>{t}</option>)}
+      </select>
+      {items.length===0 ? <p>No exceptions — clean run 🎉</p> : items.map(e =>
+        <article key={e.id}><b>{e.type}</b> · {e.severity} · trade {e.trade_id} · {e.status}
+          <p>{e.reason}</p>
+          <button onClick={()=>act(e.id,"approve").then(()=>getExceptions(filter).then(r=>setItems(r.items)))}>Approve</button>
+          <button onClick={()=>act(e.id,"reject").then(()=>getExceptions(filter).then(r=>setItems(r.items)))}>Reject</button>
+        </article>)}</section>}
+    {tab==="eval" && ev && <section><pre>{JSON.stringify(ev,null,2)}</pre></section>}
+  </div>;
+}
