@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from app.replay import synthetic_trades, build_ledger
 from app.matching import reconcile
 from app.detection import rule_flags, ml_flags, evaluate
+from app import db
 
 app = FastAPI(title="LedgerLens", description="SIMULATED ledger reconciliation")
 
@@ -36,6 +37,7 @@ def state():
                     severity=f.severity, reason=f.reason, source=f.source,
                     status="open", assignee=None, comments=[])
                for i, f in enumerate(flags + ml_flags(trades, entries))]
+        db.init_and_seed(flags + ml_flags(trades, entries))
         _cache["s"] = dict(trades=trades, entries=entries, errors=errors,
                            recon=recon, flags=flags, exceptions=exc, audit=[])
     return _cache["s"]
@@ -57,10 +59,8 @@ def overview():
 @app.get("/api/exceptions")
 def list_exceptions(type: str | None = None, severity: str | None = None,
                     status: str | None = None, limit: int = Query(50, le=200)):
-    out = state()["exceptions"]
-    for k, v in [("type", type), ("severity", severity), ("status", status)]:
-        if v: out = [e for e in out if e[k] == v]
-    return {"ledger": "SIMULATED", "count": len(out), "items": out[:limit]}
+    state(); items = db.list_exceptions(type, severity, status, limit)
+    return {"ledger": "SIMULATED", "count": len(items), "items": items}
 
 class Action(BaseModel):
     actor: str = Field(min_length=1, max_length=64)
@@ -70,14 +70,8 @@ class Action(BaseModel):
 def act(exc_id: int, action: str, body: Action):
     if action not in ("assign", "comment", "approve", "reject"):
         raise HTTPException(400, "unknown action")
-    s = state()
-    exc = next((e for e in s["exceptions"] if e["id"] == exc_id), None)
+    state(); exc = db.act(exc_id, action, body.actor, body.comment)
     if not exc: raise HTTPException(404, "exception not found")
-    if action == "assign": exc["assignee"] = body.actor; exc["status"] = "assigned"
-    if action == "approve": exc["status"] = "approved"
-    if action == "reject": exc["status"] = "rejected"
-    if body.comment: exc["comments"].append({"author": body.actor, "body": body.comment})
-    s["audit"].append({"exception_id": exc_id, "action": action, "actor": body.actor})
     return exc
 
 @app.get("/api/evaluation")
@@ -86,3 +80,7 @@ def evaluation():
     return {"ledger": "SIMULATED",
             "rules_only": evaluate(s["flags"], s["errors"]),
             "rules_ml": evaluate(s["flags"] + ml_flags(s["trades"], s["entries"]), s["errors"])}
+
+@app.get("/api/audit")
+def audit():
+    state(); return {"ledger": "SIMULATED", "items": db.audit()}
