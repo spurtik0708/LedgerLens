@@ -72,3 +72,19 @@ human approval only. Saved runs in demo. Generated evaluation
 cases mostly "cannot determine" — honest limitation, agent adds explanation
 and trace, not better detection than rules on known errors.
 Design: docs/AGENT_DESIGN.md · Policy: docs/POLICY.md
+
+
+## Investigation agent + chatbot (free, no paid model)
+- Agent: plain Python deterministic loop, 5 read-only tools (get trade,
+  ledger entries, related exceptions, recalculate, policy), trace logging,
+  evidence IDs, confidence, "cannot determine" on weak evidence, human
+  approve/reject only. Never sees injected error labels.
+- Evaluation (generated, `python -m app.agent_eval`): 100 cases,
+  agent accuracy 1.0, rules baseline 1.0,
+  unsupported evidence 0, 5.0 steps,
+  ~0.47ms, $0/case. Unseen wrong-side cases mostly
+  "cannot determine"; unsolvable + prompt-injection cases escalate safely.
+- Chatbot "Ask LedgerLens": free rule-based Q&A over real demo data
+  (match rate, exceptions, F1, agent, trade ID). No API key in repo/browser.
+- Public demo shows saved real agent runs, labelled. Design:
+  docs/AGENT_DESIGN.md, policy: docs/POLICY.md. Tests: 29.
