@@ -11,6 +11,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: "20"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r backend/requirements.txt && cd backend && python -m app.export_demo
       - run: cd frontend && npm install && npm run build
       - uses: actions/upload-pages-artifact@v3
         with: {path: frontend/dist}
